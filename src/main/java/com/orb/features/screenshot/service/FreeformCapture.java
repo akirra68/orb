@@ -3,34 +3,50 @@ package com.orb.features.screenshot.service;
 import com.orb.core.utils.ScreenSelectionOverlay;
 import com.orb.features.screenshot.exception.CaptureFailedException;
 
-import java.awt.AWTException;
 import java.awt.Rectangle;
 import java.awt.Robot;
 import java.awt.image.BufferedImage;
+import java.util.Optional;
 
 /**
- * Anggota 2 (Modul Screenshot) - Mode Capture ke-3: FreeformCapture.java
- *
- * Peran file ini:
- * Subclass ketiga dari CaptureMode (bersama FullscreenCapture dan RegionCapture) yang
- * memperlihatkan polymorphism penuh pada ScreenshotService.executeCapture(CaptureMode mode).
- *
- * Langkah pengerjaan di file ini:
- * 1. Minta area tangkapan layar dari ScreenSelectionOverlay.selectArea() (atau bentuk bebas
- *    jika ingin dikembangkan lebih lanjut).
- * 2. Jika hasil null (dibatalkan pengguna), lempar CaptureFailedException("Freeform capture cancelled.").
- * 3. Tangkap area bounding rectangle memakai createRobot().createScreenCapture(rect).
- * 4. Tangkap AWTException dan bungkus menjadi CaptureFailedException.
+ - Subclass dari CaptureMode utk menangani mode SS bebas (Freeform).
+ - Memanfaatkan ScreenSelectionOverlay utk mengambil area pilihan user, memvalidasi
+ - dimensinya lewat helper class induk, lalu mengeksekusi capture dgn Robot.
  */
+
 public class FreeformCapture extends CaptureMode {
+    // attributes
+    private final Rectangle presetArea;
+
+    // constructors
+    public FreeformCapture() {
+        this(null);
+    }
+
+    public FreeformCapture(Rectangle presetArea) {
+        this.presetArea = (presetArea != null) ? new Rectangle(presetArea) : null;
+    }
+
+    // mode identifier
     @Override
     public String getModeName() {
         return "Freeform";
     }
 
+    // capture execution
     @Override
     public BufferedImage capture() throws CaptureFailedException {
-        // todo: tangkap area freeform / pilihan layar memakai ScreenSelectionOverlay dan createRobot().
-        throw new UnsupportedOperationException("Belum diimplementasikan: FreeformCapture.capture()");
+        Optional<Rectangle> selectedArea = (presetArea != null)
+                ? Optional.of(new Rectangle(presetArea))
+                : ScreenSelectionOverlay.selectArea();
+
+        Rectangle captureBounds = selectedArea.orElseThrow(
+                () -> new CaptureFailedException("Freeform screen capture was cancelled by the user.")
+        );
+
+        validateArea(captureBounds);
+
+        Robot robot = createRobot();
+        return robot.createScreenCapture(captureBounds);
     }
 }
